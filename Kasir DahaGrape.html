@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>DAHA GRAPE Edugarden</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#27ae60">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+body{font-family:Arial;background:#f5f7fa;margin:0}
+h1{background:#27ae60;color:#fff;padding:15px;text-align:center;margin:0}
+.box{background:#fff;padding:15px}
+label{font-weight:bold;margin-top:10px;display:block}
+input,select{width:100%;padding:12px;margin-top:5px;font-size:16px}
+button{padding:12px;margin:5px 0;border:none;border-radius:6px;color:#fff}
+.primary{background:#27ae60}
+.secondary{background:#2980b9}
+.danger{background:#c0392b}
+table{width:100%;border-collapse:collapse;margin-top:15px;font-size:12px}
+th,td{border:1px solid #ccc;padding:6px;text-align:center}
+th{background:#ecf0f1}
+.total-box{font-size:18px;font-weight:bold;text-align:right;padding:10px;border-top:2px solid #27ae60;position:sticky;bottom:0;background:#fff}
+
+/* STRUK */
+.struk{width:58mm;font-family:monospace;font-size:12px}
+.struk h3,.struk h4{text-align:center}
+@media print{
+  body *{visibility:hidden}
+  #strukHTML,#strukHTML *{visibility:visible}
+  #strukHTML{position:absolute;top:0;left:0}
+}
+</style>
+</head>
+
+<body>
+
+<h1>🍇 DAHA GRAPE Edugarden<br>Sumberjo Kandat Kediri</h1>
+
+<div class="box">
+<label>Nama Pembeli</label>
+<input id="nama">
+
+<label>Nomor HP</label>
+<input id="HP">
+
+<label>Tanggal</label>
+<input type="date" id="tanggal">
+
+<label>Jenis Anggur</label>
+<select id="jenis">
+<option>Anggur Gos-V</option>
+<option>Anggur Cerny Crystal</option>
+<option>Anggur Akademik</option>
+<option>Anggur Lorano</option>
+<option>Anggur Yummy Rembo</option>
+<option>Anggur Urum</option>
+<option>Anggur Andrey 53</option>
+<option>Anggur Donetsky</option>
+<option>Anggur Taldun</option>
+<option>Anggur Sansakerta</option>
+<option>Anggur Everest</option>
+<option>Anggur Basanti</option>
+<option>Anggur Dixon</option>
+<option>Anggur Julian</option>
+<option>Anggur Tamaki</option>
+<option>Anggur Angelica</option>
+</select>
+
+<label>Harga / Kg (Rp)</label>
+<input type="number" id="harga">
+
+<label>Berat (Kg)</label>
+<input type="number" id="berat" step="0.01">
+
+<button class="primary" onclick="tambah()">Tambah Transaksi</button>
+<button class="secondary" onclick="cetakHTML()">Cetak Struk</button>
+<button class="secondary" onclick="cetakPDF()">Struk PDF</button>
+<button class="secondary" onclick="fullscreen()">Fullscreen</button>
+<button class="danger" onclick="resetData()">Reset</button>
+<button class="secondary" onclick="exportExcel()">Export Laporan Excel</button>
+
+
+
+<table>
+<thead>
+<tr>
+<th>No</th>
+<th>No Trans</th>
+<th>Nama</th>
+<th>HP</th>
+<th>Tanggal</th>
+<th>Jenis</th>
+<th>Kg</th>
+<th>Total</th>
+</tr>
+</thead>
+<tbody id="tabel"></tbody>
+</table>
+
+<div class="total-box">Total Omzet: Rp <span id="omzet">0</span></div>
+</div>
+
+<!-- STRUK HTML -->
+<div id="strukHTML" style="display:none">
+  <div class="struk">
+    <h3>DAHA GRAPE</h3>
+    <p style="text-align:center">Sumberjo Kandat Kediri</p>
+    <hr>
+    <p>No : <span id="sNo"></span></p>
+    <p>Tgl: <span id="sTgl"></span></p>
+    <p>Nama: <span id="sNama"></span></p>
+    <p>HP: <span id="sHP"></span></p>
+    <hr>
+    <p id="sJenis"></p>
+    <p><span id="sBerat"></span> Kg x Rp <span id="sHarga"></span></p>
+    <hr>
+    <h4>TOTAL Rp <span id="sTotal"></span></h4>
+    <p style="text-align:center">Terima Kasih 🍇</p>
+  </div>
+</div>
+
+<script>
+// HARGA OTOMATIS
+const hargaAnggur={
+"Anggur Gos-V":100000,"Anggur Cerny Crystal":90000,"Anggur Akademik":90000,
+"Anggur Lorano":95000,"Anggur Yummy Rembo":100000,"Anggur Urum":100000,
+"Anggur Andrey 53":90000,"Anggur Donetsky":100000,"Anggur Taldun":100000,
+"Anggur Sansakerta":90000,"Anggur Everest":90000,"Anggur Basanti":100000,
+"Anggur Dixon":100000,"Anggur Julian":100000,"Anggur Tamaki":100000,"Anggur Angelica":100000
+};
+jenis.onchange=()=>harga.value=hargaAnggur[jenis.value];
+
+// DATA
+let data=JSON.parse(localStorage.getItem("daha"))||[];
+render();
+
+function tambah(){
+  const t={
+    no:"DG-"+Date.now(),
+    nama:nama.value,
+    HP:HP.value,
+    tanggal:tanggal.value,
+    jenis:jenis.value,
+    berat:parseFloat(berat.value),
+    harga:parseFloat(harga.value)
+  };
+  t.total=t.berat*t.harga;
+  data.push(t);
+  localStorage.setItem("daha",JSON.stringify(data));
+  render();
+}
+
+function render(){
+  let html="",om=0;
+  data.forEach((d,i)=>{
+    om+=d.total;
+    html+=`<tr>
+      <td>${i+1}</td>
+      <td>${d.no}</td>
+      <td>${d.nama}</td>
+      <td>${d.HP}</td>
+      <td>${d.tanggal}</td>
+      <td>${d.jenis}</td>
+      <td>${d.berat}</td>
+      <td>Rp ${d.total.toLocaleString("id-ID")}</td>
+    </tr>`;
+  });
+  tabel.innerHTML=html;
+  omzet.innerText=om.toLocaleString("id-ID");
+}
+
+// STRUK HTML
+function cetakHTML(){
+  if(!data.length)return;
+  const d=data[data.length-1];
+  sNo.innerText=d.no;
+  sTgl.innerText=d.tanggal;
+  sNama.innerText=d.nama;
+  sHP.innerText=d.HP;
+  sJenis.innerText=d.jenis;
+  sBerat.innerText=d.berat;
+  sHarga.innerText=d.harga.toLocaleString("id-ID");
+  sTotal.innerText=d.total.toLocaleString("id-ID");
+  strukHTML.style.display="block";
+  window.print();
+  strukHTML.style.display="none";
+}
+
+// STRUK PDF
+function cetakPDF(){
+  if(!data.length)return;
+  const d=data[data.length-1];
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:"mm",format:[58,200]});
+  let y=10;
+  doc.text("DAHA GRAPE",29,y,{align:"center"});y+=6;
+  doc.text(`No: ${d.no}`,4,y);y+=5;
+  doc.text(`Nama: ${d.nama}`,4,y);y+=5;
+  doc.text(`HP: ${d.HP}`,4,y);y+=5;
+  doc.text(`${d.jenis}`,4,y);y+=5;
+  doc.text(`${d.berat} Kg x Rp ${d.harga}`,4,y);y+=6;
+  doc.text(`TOTAL Rp ${d.total}`,4,y);
+  doc.save("struk_daha_grape.pdf");
+}
+function exportExcel(){
+  if(!data.length){
+    alert("Belum ada data transaksi");
+    return;
+  }
+
+  const wsData = [
+    ["No","No Transaksi","Nama","HP","Tanggal","Jenis Anggur","Berat (Kg)","Harga / Kg","Total"]
+  ];
+
+  data.forEach((d,i)=>{
+    wsData.push([
+      i+1,
+      d.no,
+      d.nama,
+      d.HP,
+      d.tanggal,
+      d.jenis,
+      d.berat,
+      d.harga,
+      d.total
+    ]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+  // Auto lebar kolom
+  ws["!cols"] = [
+    {wch:5},{wch:18},{wch:20},{wch:15},{wch:12},
+    {wch:20},{wch:12},{wch:15},{wch:15}
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, "Penjualan");
+  XLSX.writeFile(wb, "laporan_penjualan_daha_grape.xlsx");
+}
+
+function fullscreen(){
+  document.documentElement.requestFullscreen();
+}
+
+function resetData(){
+  if(confirm("Hapus semua data?")){
+    localStorage.removeItem("daha");
+    data=[];render();
+  }
+}
+
+// SERVICE WORKER
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+</body>
+</html>
